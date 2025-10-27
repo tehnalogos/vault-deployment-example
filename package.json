@@ -1,0 +1,26 @@
+{
+  "name": "vault-deployment-example",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@erc725/erc725.js": "^0.28.1",
+    "@lukso/lsp-smart-contracts": "^0.16.2",
+    "@lukso/lsp-utils": "^0.2.0",
+    "ethers": "^6.13.5",
+    "next": "14.2.5",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "siwe": "^2.3.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^18",
+    "@types/react-dom": "^18",
+    "typescript": "^5"
+  }
+}
