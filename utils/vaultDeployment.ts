@@ -1,29 +1,72 @@
 import { BrowserProvider } from 'ethers';
-import { luksoTypechain } from '@lukso/lsp-utils';
+import {
+  getOrDeployImplementation,
+  deployMinimalProxy,
+  hasImplementation,
+} from './proxyDeployment';
+import { NETWORKS } from '@/constants/networks';
 
 /**
- * Deploy a new LSP9 Vault owned by the Universal Profile
+ * Deploy a new LSP9 Vault using the proxy pattern for gas savings
+ * This deploys a minimal proxy (EIP-1167) that delegates to a shared implementation
+ *
+ * Implementation is shared across ALL users on the network:
+ * - First user: Deploys implementation (~800k gas) + proxy (~45k gas)
+ * - All other users: Only deploy proxy (~45k gas) = 94% savings!
+ *
  * @param provider - Browser provider with signer
  * @param upAddress - Universal Profile address (will be vault owner)
- * @returns Deployed vault address
+ * @param chainId - Network chain ID
+ * @returns Object with vault address and deployment info
  */
 export async function deployVault(
   provider: BrowserProvider,
-  upAddress: string
-): Promise<string> {
-  const signer = await provider.getSigner();
+  upAddress: string,
+  chainId: number
+): Promise<{
+  vaultAddress: string;
+  implementationDeployed: boolean;
+  implementationAddress: string;
+  isSharedImplementation: boolean;
+}> {
+  console.log('Deploying LSP9 Vault using proxy pattern for UP:', upAddress);
 
-  console.log('Deploying LSP9 Vault for UP:', upAddress);
+  // Get network config (may include pre-deployed shared implementation)
+  const networkConfig = NETWORKS[chainId];
 
-  // Deploy LSP9Vault with UP as owner
-  const vaultFactory = new luksoTypechain.LSP9Vault__factory(signer);
-  const vaultContract = await vaultFactory.deploy(upAddress);
+  // Step 1: Get or deploy the implementation contract
+  // This checks for shared implementation first, then deploys if needed
+  const { address: implementationAddress, wasDeployed: implementationDeployed } =
+    await getOrDeployImplementation(provider, chainId, networkConfig);
 
-  // Wait for deployment
-  await vaultContract.waitForDeployment();
-  const vaultAddress = await vaultContract.getAddress();
+  const isSharedImplementation = !!networkConfig?.vaultImplementation;
 
-  console.log('Vault deployed at:', vaultAddress);
+  // Step 2: Deploy a minimal proxy pointing to the implementation
+  const vaultAddress = await deployMinimalProxy(
+    provider,
+    implementationAddress,
+    upAddress
+  );
 
-  return vaultAddress;
+  console.log('Vault proxy deployed at:', vaultAddress);
+  console.log('Using implementation:', implementationAddress);
+  if (isSharedImplementation) {
+    console.log('✅ Using shared implementation (all users benefit!)');
+  }
+
+  return {
+    vaultAddress,
+    implementationDeployed,
+    implementationAddress,
+    isSharedImplementation,
+  };
+}
+
+/**
+ * Check if an implementation is already deployed for this network
+ * Checks both shared (network config) and localStorage
+ */
+export function hasVaultImplementation(chainId: number): boolean {
+  const networkConfig = NETWORKS[chainId];
+  return hasImplementation(chainId, networkConfig);
 }
