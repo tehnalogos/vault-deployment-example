@@ -81,6 +81,10 @@ export default function Home() {
           </div>
 
           <p style={styles.footerLinks}>
+            <a href="/admin" style={{ ...styles.link, marginRight: '16px' }}>
+              🔧 Admin Panel
+            </a>
+            {' | '}
             Built with{' '}
             <a
               href="https://docs.lukso.tech/"
